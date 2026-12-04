@@ -151,3 +151,47 @@ Keep sending **read-only** DUML (`-c 0x2c` style) only; never guess write/tune c
   Reset bootcount when testing hooks.
 - Never write to `/system`. natartos stays on `/vendor` and `/data`.
 - Don't transmit. Receive only.
+
+## Related work (found 2026-12-04)
+
+The open-source Goggles 3 scene grew fast in late Nov–Dec 2026. Two *different* "analog on G3" architectures now exist:
+
+**External Wi-Fi-SDR dongle → PC → goggles (solved, open source):**
+- **gilankpam/kepyur** — an RTL8812BU/RTL8822B Wi-Fi chip repurposed as an SDR to receive analog + HDZero FPV (Android/Mac).
+  This is the receiver engine.
+- **juliensnz/goggles3-analog** — kepyur on a Mac, decoded analog piped into the goggles over the tinkerglass **PC Display**
+  USB bridge. Flown, 60 fps, ~47 ms glass-to-glass. A ~€15 dongle does the RX; the goggles are a USB monitor, Mac-tethered.
+- **Pwn3dP4nd4/FPV-PitScope** — another kepyur-based analog RX (Windows/Linux).
+
+**The goggles' own Sparrow2 radio (what this repo targets): still nobody, open source.** Only Visor does it (closed,
+unreleased beta, fw `01.00.1600`); DJI's FAQ says the goggles don't support analog. The internal-radio route — no extra
+hardware, goggles standing alone — is still unclaimed, and still behind the encrypted S2 firmware (see above).
+
+Infra worth reusing:
+- **tinkerglass-org/tinkerglass** — a more mature, non-destructive mod platform than natartos (SDK `tg.h`, `./tg` CLI,
+  WebUSB installer, health-check rollback, never writes `/system`; same toolya+natartos AGPL lineage). Targets fw
+  `01.00.1600` — Visor's analog-beta firmware. Better base than raw natartos for the eventual "Analog" menu.
+- **wdunn001/dji-goggles3-device-reference** — sanitized device ref + DUML host tools over USB bulk iface 4; the *same*
+  ADB-enable packet we validated (`01 1b 2a 07 64 40`), plus a kallsyms-from-`/dev/mem`-dump tool and capstone disasm.
+
+## How to continue
+
+The blocker is learning the S2 command(s) for analog capture/retune — ideally *without* decrypting firmware. Everything
+below is receive-only; none of it writes `/system` or runs the `*_sparrow2_0.sh` scripts.
+
+1. **Trace the stock firmware's own CP commands (do first).** Push `frida-server` (arm64) to `/data/local/tmp` (writes
+   nothing to `/system`), hook `write`/`ioctl` on the fd that talks to the CP (`recon.sh` finds which process/fd owns the
+   modem node), and **diff the command stream** across boot / link-to-drone / channel-change / signal-loss. Whatever
+   precedes the `[capture][RX] 0x8018` events is the capture control; commands unique to a channel change are the tuning
+   controls. This records the real protocol instead of guessing from stripped binaries, and needs no firmware dump.
+2. **Find the sample buffer.** Locate the `mmap`/`ioctl` that maps CP sample memory into userspace, then dump it under a
+   known RF input. The make-or-break question: raw-ish IQ (feed a software FM/analog demod on the A55 cores) or already
+   past the digital demodulator? wdunn001's kallsyms-from-`/dev/mem` path helps map kernel symbols for this.
+3. **Get the firmware off-device.** Pull the S2 image from a DJI OTA update bundle (not the live device), then it is a
+   decryption problem (keys usually in bootrom/secure world on these Unisoc SoCs). Deep secure-boot RE.
+4. **Ask the people who did it.** Visor devs, grom-labs (toolya/natartos), the kepyur/tinkerglass authors. One reply could
+   say whether analog is a CP command or a buffer tap, and collapse months of RE.
+5. **Hardware tap (confirmation only).** Logic analyzer on the CP↔SoC DMA/SPI lines, or an SDR to confirm the front-end tune.
+
+If you only want analog in the goggles *today*, skip all of this: **kepyur + juliensnz/goggles3-analog + a ~€15 TP-Link
+Archer T3U Plus** already works (external dongle + Mac tether).
