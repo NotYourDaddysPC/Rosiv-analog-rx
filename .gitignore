@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# DJI proprietary binaries pulled from the goggles — DO NOT redistribute (copyright)
+recon-out/pulled/
+
+# Raw device/firmware log dumps (large; contain device identifiers)
+recon-out/s2logs/
+recon-out/*.raw
+*.bin
