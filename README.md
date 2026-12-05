@@ -23,13 +23,19 @@ Visor's closed, unreleased "Analog VRX" beta (Dec 2026) shows the hardware can d
 
 Full write-up, findings, and every dead end: [`PLAN.md`](PLAN.md).
 
-## Tooling (all read-only toward the device)
+## Research tools
 
 | File | What it does |
 |------|--------------|
-| `duml.py` | Build/send one DUML command over the goggles' USB serial and print replies. CRC/framing are protocol facts; the test vector is from toolya. |
-| `recon.sh` | Read-only probe of a rooted G3: services, device nodes, modem firmware, radio binaries. Writes nothing to the device. |
-| `recon-out/re_xref.py` | capstone + pyelftools xref/disassembly for the stripped aarch64 binaries (string refs, immediates, disasm). |
+| `duml.py` | Low-level DUML command sender. It accepts arbitrary destination, command fields, and payloads; `--sdr` forwards text to the radio shell. This is not a read-only probe. The serial lookup currently targets macOS `/dev/cu.usbmodem*` and picks the first match. |
+| `recon.sh` | Read-oriented ADB inventory of services, device nodes, modem files, and radio binaries. It does not write to the goggles, but it pulls selected firmware and DJI binaries to local `recon-out/pulled/` for analysis. |
+| `recon-out/re_xref.py` | Offline Capstone + pyelftools xref/disassembly for stripped AArch64 binaries. | 
+
+### Device access and generated files
+
+The DUML transport remains experimental. `PLAN.md` reports that the CDC serial port did not answer DUML in ADB mode, that toolya's DUML bulk interface is available in pre-ADB USB mode, and that ADB-side DUML works through `dji_mb_ctrl`. Treat `duml.py` as unverified until a successful run documents the exact Goggles firmware, USB mode, and transport.
+
+Use only documented, understood commands on hardware you own. Do not send guessed write or tune commands to Sparrow2. `recon.sh` stores its report and pulled files on the host; keep proprietary binaries and raw device logs out of commits and attachments, and redact device identifiers before sharing reports. The repository's `.gitignore` excludes the pulled binaries and raw logs.
 
 ## Related work (Dec 2026)
 
