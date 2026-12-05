@@ -50,7 +50,7 @@ assert packet(0x1B, 0x07, 0x64, b"\x01").hex() == "550e04662a1b112740076401349d"
 
 
 def frames(buf):
-    """Yield (frame, rest) for every CRC-valid DUML frame in buf."""
+    """Yield each CRC-valid DUML frame found in buf."""
     i = 0
     while (i := buf.find(b"\x55", i)) != -1 and i + 4 <= len(buf):
         n = buf[i + 1] | (buf[i + 2] & 3) << 8
